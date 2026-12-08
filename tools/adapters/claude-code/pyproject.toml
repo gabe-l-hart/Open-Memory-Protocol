@@ -1,0 +1,25 @@
+[project]
+name = "omp-claude-code-adapter"
+version = "0.1.0"
+description = "OMP runtime adapter targeting Claude Code's markdown-on-disk memory"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Open Memory Protocol Initiative" }]
+dependencies = [
+    "mcp>=1.2.0",
+]
+
+[project.scripts]
+omp-claude-code = "claude_code_adapter.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/claude_code_adapter"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
