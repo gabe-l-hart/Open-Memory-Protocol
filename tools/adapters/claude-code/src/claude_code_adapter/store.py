@@ -172,7 +172,7 @@ class ClaudeMemoryStore:
     def _iter_files(self) -> list[Path]:
         if not self.memory_dir.is_dir():
             return []
-        return sorted(p for p in self.memory_dir.glob("*.md") if self._is_memory_file(p))
+        return sorted(p for p in self.memory_dir.rglob("*.md") if self._is_memory_file(p))
 
     def _path_for(self, rel: str) -> Path:
         # sanitize: no leading slash, no .., no empty segments

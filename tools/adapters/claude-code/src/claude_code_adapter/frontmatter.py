@@ -87,19 +87,32 @@ def _parse_simple_yaml(raw: str) -> dict[str, Any]:
         while len(stack) > 1 and indent < stack[-1][0]:
             stack.pop()
         # If indent equals parent indent, pop if needed for list item vs dict key
-        # Handle list items
-        if stripped.startswith("- "):
-            val_str = stripped[2:].strip()
-            val = _parse_value(val_str)
-            parent_indent, parent = stack[-1]
-            if isinstance(parent, list):
-                parent.append(val)
+        # Handle list items (including bare "-" used for list-of-maps)
+        if stripped == "-" or stripped.startswith("- "):
+            # Find the nearest list container
+            parent = None
+            for _, c in reversed(stack):
+                if isinstance(c, list):
+                    parent = c
+                    break
+            if parent is None:
+                continue
+            if stripped == "-":
+                # Start of a mapping entry: "  -" followed by indented keys
+                new_dict: dict[str, Any] = {}
+                parent.append(new_dict)
+                stack.append((indent + 2, new_dict))
             else:
-                # need to attach to previous key that expected list
-                # This case: previous line was `key:` with no value -> created placeholder
-                # We already handled by pushing list; but if not, find key
-                # Instead treat as error: ignore
-                pass
+                val_str = stripped[2:].strip()
+                # Inline mapping on same line: "- id: foo" or scalar
+                if ":" in val_str:
+                    k2, v2 = val_str.split(":", 1)
+                    new_dict = {k2.strip(): _parse_value(v2.strip())}
+                    parent.append(new_dict)
+                    stack.append((indent + 2, new_dict))
+                else:
+                    val = _parse_value(val_str)
+                    parent.append(val)
             continue
         # Handle key: value or key:
         if ":" not in stripped:
@@ -125,10 +138,11 @@ def _parse_simple_yaml(raw: str) -> dict[str, Any]:
             for nxt in lines[next_idx:]:
                 if not nxt.strip() or nxt.lstrip().startswith("#"):
                     continue
-                if nxt.strip().startswith("- "):
+                nxt_stripped = nxt.strip()
+                if nxt_stripped == "-" or nxt_stripped.startswith("- "):
                     next_is_list = True
                 break
-            if next_is_list:
+            if next_is_list or nxt.strip() == "-":
                 lst: list[Any] = []
                 cur_dict[k] = lst
                 stack.append((indent + 2, lst))

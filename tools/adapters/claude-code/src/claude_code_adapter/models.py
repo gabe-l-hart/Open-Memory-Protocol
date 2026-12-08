@@ -150,7 +150,10 @@ class Memory:
         """SPEC I-13 derived: true when traceable to accountable human."""
         if not self.provenance:
             return False
-        has_human = any(p.get("kind") == "human" for p in self.provenance)
+        # Defensive: provenance may be malformed (fallback YAML without PyYAML,
+        # or legacy string entries). Only dict entries count; non-list is ignored.
+        prov = self.provenance if isinstance(self.provenance, list) else []
+        has_human = any(isinstance(p, dict) and p.get("kind") == "human" for p in prov)
         if not has_human:
             return False
         # If derived (evidence with derived/inferred or derived_from link), evidence required
@@ -161,7 +164,7 @@ class Memory:
                     is_derived = True
         if self.links:
             for lk in self.links:
-                if lk.get("rel") == "derived_from":
+                if isinstance(lk, dict) and lk.get("rel") == "derived_from":
                     is_derived = True
         if is_derived and not self.evidence:
             return False
