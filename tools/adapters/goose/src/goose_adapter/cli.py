@@ -1,4 +1,4 @@
-"""`goose-omp`: the MCP server, goose's hook entry point, and the harness-only
+"""`omp-goose`: the MCP server, goose's hook entry point, and the harness-only
 calls a person runs (forget, export, import)."""
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from goose_omp.server import CAPABILITIES, serve_stdio
-from goose_omp.store import FORGET_REASONS, PROTOCOL_VERSION, Store, default_store_path, mint_rev, now_iso
+from goose_adapter.server import CAPABILITIES, serve_stdio
+from goose_adapter.store import FORGET_REASONS, PROTOCOL_VERSION, Store, default_store_path, mint_rev, now_iso
 
 OBSERVE_MIN_CHARS = 12
 
@@ -61,7 +61,7 @@ def import_goose_memories(store: Store, directory: Path, scope: str) -> list[dic
                     "path": memory_path,
                     "tags": [category, *tags],
                     "body": body,
-                    "provenance": [{"id": "goose-omp:import-goose", "kind": "system", "contribution": "imported", "at": now_iso()}],
+                    "provenance": [{"id": "omp-goose:import-goose", "kind": "system", "contribution": "imported", "at": now_iso()}],
                 }
             )
             receipt.append({"category": category, "identifier": identifier})
@@ -69,8 +69,8 @@ def import_goose_memories(store: Store, directory: Path, scope: str) -> list[dic
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="goose-omp")
-    parser.add_argument("--store", type=Path, default=None, help="the JSON Lines log (default: $GOOSE_OMP_STORE or ~/.local/share/goose-omp/store.jsonl)")
+    parser = argparse.ArgumentParser(prog="omp-goose")
+    parser.add_argument("--store", type=Path, default=None, help="the JSON Lines log (default: $OMP_GOOSE_STORE or ~/.local/share/omp-goose/store.jsonl)")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("serve", help="the MCP server")
     commands.add_parser("observe", help="goose hook: reads the hook event on stdin")

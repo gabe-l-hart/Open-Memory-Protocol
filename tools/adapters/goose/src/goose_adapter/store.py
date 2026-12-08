@@ -35,11 +35,11 @@ WORD = re.compile(r"[a-z0-9]+")
 
 
 def default_store_path() -> Path:
-    configured = os.environ.get("GOOSE_OMP_STORE")
+    configured = os.environ.get("OMP_GOOSE_STORE")
     if configured:
         return Path(configured)
     base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-    return base / "goose-omp" / "store.jsonl"
+    return base / "omp-goose" / "store.jsonl"
 
 
 def now_iso() -> str:
@@ -223,7 +223,7 @@ class Store:
         memory["provenance"] = provenance
         memory.update({k: v for k, v in request.items() if k.startswith(".")})
         if "session_id" in request:
-            memory[".goose_omp.session_id"] = request["session_id"]
+            memory[".goose_adapter.session_id"] = request["session_id"]
         memory["rev"] = mint_rev(memory["identifier"], supersedes or [], body + memory["updated_at" if "updated_at" in memory else "created_at"])
         self._append({"kind": "memory", "memory": memory})
 
@@ -329,7 +329,7 @@ class Store:
             "protocol_version": PROTOCOL_VERSION,
             "profiles": ["minimal"],
             "origin": self.origin,
-            "origin_name": "goose-omp",
+            "origin_name": "omp-goose",
             "exported_at": now_iso(),
             "selection": "history" if any(n > 1 for n in per_identifier.values()) else "snapshot",
             "intent": "copy",

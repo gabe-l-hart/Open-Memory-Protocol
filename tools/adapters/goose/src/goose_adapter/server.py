@@ -14,7 +14,7 @@ import mcp.types as types
 
 from pathlib import Path
 
-from goose_omp.store import PROTOCOL_VERSION, Store, model_view
+from goose_adapter.store import PROTOCOL_VERSION, Store, model_view
 
 DIGEST_CHARS = 4000
 DIGEST_ITEMS = 20
@@ -46,7 +46,7 @@ _LINK = {
 
 TOOLS = [
     types.Tool(
-        name="remember",
+        name="omp_remember",
         description=(
             "Save something worth keeping across sessions: a preference, a decision, a correction, a fact "
             "likely to matter again. To revise a memory, pass its identifier and the rev you're replacing in supersedes."
@@ -70,7 +70,7 @@ TOOLS = [
         },
     ),
     types.Tool(
-        name="recall",
+        name="omp_recall",
         description="Search what's remembered, in plain words.",
         inputSchema={
             "type": "object",
@@ -87,7 +87,7 @@ TOOLS = [
         },
     ),
     types.Tool(
-        name="lookup",
+        name="omp_lookup",
         description="Fetch exactly one memory by identifier, or one pinned revision of it.",
         inputSchema={
             "type": "object",
@@ -127,7 +127,7 @@ def instructions(store: Store) -> str:
 def build_server(path: Path) -> "mcp.server.lowlevel.Server":
     """Reopens the log on every call, because goose's hooks write to it from
     other processes while the session runs."""
-    server = mcp.server.lowlevel.Server("goose-omp", instructions=instructions(Store.open(path)))
+    server = mcp.server.lowlevel.Server("omp-goose", instructions=instructions(Store.open(path)))
 
     @server.list_tools()
     async def list_tools() -> list[types.Tool]:
@@ -136,16 +136,16 @@ def build_server(path: Path) -> "mcp.server.lowlevel.Server":
     @server.call_tool()
     async def call_tool(name: str, arguments: dict[str, Any]):
         store = Store.open(path)
-        if name == "remember":
+        if name == "omp_remember":
             client = server.request_context.session.client_params
             agent = client.clientInfo.name if client is not None else "unknown"
             return store.remember(arguments, author={"id": f"agent:{agent}", "kind": "agent", "name": agent})
-        if name == "recall":
+        if name == "omp_recall":
             response = store.recall(arguments)
             for result in response["results"]:
                 result["memory"] = {**model_view(result["memory"]), "rev": result["memory"]["rev"]}
             return response
-        if name == "lookup":
+        if name == "omp_lookup":
             return store.lookup(arguments)
         return types.CallToolResult(content=[types.TextContent(type="text", text=f"unknown tool {name!r}")], isError=True)
 

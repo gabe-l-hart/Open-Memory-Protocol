@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "omp": {
-      "command": "uvx",
-      "args": ["--quiet", "--from", "${PLUGIN_ROOT}", "goose-omp", "serve"]
-    }
-  }
-}

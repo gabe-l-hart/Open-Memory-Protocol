@@ -7,8 +7,8 @@ from pathlib import Path
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
-from goose_omp.cli import import_goose_memories, observe
-from goose_omp.store import Store
+from goose_adapter.cli import import_goose_memories, observe
+from goose_adapter.store import Store
 
 AGENT = {"id": "agent:test", "kind": "agent"}
 
@@ -125,16 +125,16 @@ def test_goose_builtin_memory_imports_without_invented_authors(tmp_path):
 async def test_mcp_server_speaks_the_runtime_shapes(tmp_path):
     store_path = tmp_path / "store.jsonl"
     Store.open(store_path).remember({"body": "The user's sister is called Ana."}, author=AGENT)
-    params = StdioServerParameters(command=sys.executable, args=["-m", "goose_omp", "--store", str(store_path), "serve"])
+    params = StdioServerParameters(command=sys.executable, args=["-m", "goose_adapter", "--store", str(store_path), "serve"])
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             init = await session.initialize()
             assert "The user's sister is called Ana." in init.instructions
             assert '"forget":"harness-only"' in init.instructions
-            assert {t.name for t in (await session.list_tools()).tools} == {"remember", "recall", "lookup"}
-            remembered = (await session.call_tool("remember", {"body": "The user's brother is called Rui."})).structuredContent
+            assert {t.name for t in (await session.list_tools()).tools} == {"omp_remember", "omp_recall", "omp_lookup"}
+            remembered = (await session.call_tool("omp_remember", {"body": "The user's brother is called Rui."})).structuredContent
             assert remembered["receipt"]["outcome"] == "created"
-            recalled = (await session.call_tool("recall", {"query": "brother"})).structuredContent["results"]
+            recalled = (await session.call_tool("omp_recall", {"query": "brother"})).structuredContent["results"]
             assert recalled[0]["memory"] == {"identifier": remembered["identifier"], "body": "The user's brother is called Rui.", "rev": remembered["rev"]}
     observed = Store.open(store_path).lookup({"identifier": remembered["identifier"]})["results"][0]["memory"]
     assert observed["provenance"][0]["kind"] == "agent"
