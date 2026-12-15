@@ -110,6 +110,19 @@ def _parse_scope(scope_val: Any) -> list[str] | None:
     return None
 
 
+def _to_iso(v: Any) -> str | None:
+    """Normalize YAML-parsed datetimes (safe_load turns ISO stamps into datetime) to ISO-8601 Z."""
+    if v is None:
+        return None
+    if isinstance(v, datetime):
+        if v.tzinfo is None:
+            v = v.replace(tzinfo=timezone.utc)
+        else:
+            v = v.astimezone(timezone.utc)
+        return v.isoformat().replace("+00:00", "Z")
+    return str(v)
+
+
 class ClaudeMemoryStore:
     """Backed by one directory of markdown files + optional MEMORY.md index.
 
@@ -258,6 +271,22 @@ class ClaudeMemoryStore:
         except Exception:
             return None
         fm, body = split_frontmatter(text)
+        # YAML safe_load turns ISO-8601 timestamps into datetime objects; normalize
+        # them recursively so the model/store always sees ISO strings and JSON export
+        # never hits "datetime is not JSON serializable".
+        def _deep_iso(o: Any) -> Any:
+            if isinstance(o, datetime):
+                if o.tzinfo is None:
+                    o = o.replace(tzinfo=timezone.utc)
+                else:
+                    o = o.astimezone(timezone.utc)
+                return o.isoformat().replace("+00:00", "Z")
+            if isinstance(o, dict):
+                return {k: _deep_iso(v) for k, v in o.items()}
+            if isinstance(o, list):
+                return [_deep_iso(v) for v in o]
+            return o
+        fm = _deep_iso(fm)  # type: ignore[assignment]
         rel = self._rel_for(path)
         # Preserve extensions + legacy Claude fields
         # OMP standard keys (SPEC 1.3 + runtime)
@@ -279,10 +308,11 @@ class ClaudeMemoryStore:
             identifier = synth_identifier(self.origin, rel)
 
         media_type = fm.get("media_type") or ("text/markdown" if path.suffix == ".md" else "text/plain")
-        created_at = fm.get("created_at") or fm.get("created") or fm.get("modified") or _iso_from_stat(path)
+        created_at_raw = fm.get("created_at") or fm.get("created") or fm.get("modified") or _iso_from_stat(path)
+        created_at = _to_iso(created_at_raw) or _iso_from_stat(path)
         if not is_iso(str(created_at)):
             created_at = _iso_from_stat(path)
-        updated_at = fm.get("updated_at") or fm.get("modified") or None
+        updated_at = _to_iso(fm.get("updated_at") or fm.get("modified"))
         version = fm.get("version")
         rev = fm.get("rev")
         ancestors = fm.get("ancestors")
@@ -299,12 +329,21 @@ class ClaudeMemoryStore:
             else:
                 tags = [str(x) for x in tags]
         scope = _parse_scope(fm.get("scope")) or (self.scope_default and [self.scope_default]) or None
-        valid_from = fm.get("valid_from")
-        valid_until = fm.get("valid_until")
+        valid_from = _to_iso(fm.get("valid_from"))
+        valid_until = _to_iso(fm.get("valid_until"))
         weight = fm.get("weight")
         stub = fm.get("stub")
         provenance = fm.get("provenance")
+        # Normalize YAML-parsed datetimes in provenance/evidence (safe_load turns ISO stamps into datetime)
+        if isinstance(provenance, list):
+            for entry in provenance:
+                if isinstance(entry, dict) and isinstance(entry.get("at"), datetime):
+                    entry["at"] = _to_iso(entry["at"])  # type: ignore[arg-type]
         evidence = fm.get("evidence")
+        if isinstance(evidence, list):
+            for entry in evidence:
+                if isinstance(entry, dict) and isinstance(entry.get("at"), datetime):
+                    entry["at"] = _to_iso(entry["at"])  # type: ignore[arg-type]
         links = fm.get("links")
         # WikiLinks in body -> links extraction if not already present
         if not links and body:
