@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "uvx --quiet --from \"${PLUGIN_ROOT}\" omp-goose observe", "timeout": 30 }
+        ]
+      }
+    ]
+  }
+}
